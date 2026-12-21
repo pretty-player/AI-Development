@@ -1,0 +1,1667 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResuCraft Pro — Premium Resume Builder Studio</title>
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- JSZip for generating the production-ready ZIP file -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --accent: #7f1d1d; /* Classic Crimson/Burgundy matching sketch lines */
+      --accent-soft: #fef2f2;
+      --accent-muted: #991b1b;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Resume A4 Paper Styling */
+    .resume-pages-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .resume-sheet {
+      width: 210mm;
+      height: 297mm;
+      background: #ffffff;
+      color: #1e293b;
+      box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(15, 23, 42, 0.05);
+      transition: transform 0.2s ease;
+      transform-origin: top center;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      box-sizing: border-box;
+    }
+
+    .resume-sheet.mode-onepage {
+      min-height: 297mm;
+      max-height: 297mm;
+    }
+
+    .resume-sheet.mode-multipage {
+      min-height: 297mm;
+      max-height: 297mm;
+    }
+
+    /* Repeating Continuation Header (Page 2, Page 3, ...) */
+    .continuation-header {
+      padding: 14px 32px 11px;
+      border-bottom: 2px solid var(--accent);
+      background-color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      shrink: 0;
+    }
+
+    /* Exact Sketch Structural Dividers */
+    .sketch-header-divider {
+      border-bottom: 2.5px solid var(--accent);
+    }
+
+    .sketch-vertical-divider {
+      border-right: 2px solid var(--accent);
+    }
+
+    .sketch-section-divider {
+      border-bottom: 1.5px solid var(--accent);
+    }
+
+    .accent-text {
+      color: var(--accent);
+    }
+
+    .accent-bg-soft {
+      background-color: var(--accent-soft);
+    }
+
+    .accent-border {
+      border-color: var(--accent);
+    }
+
+    /* Compact Typography for 1-Page Mode */
+    .mode-onepage .resume-header { padding: 18px 28px 14px; }
+    .mode-onepage .resume-left { padding: 16px 18px 18px 26px; }
+    .mode-onepage .resume-right-block { padding: 13px 26px 13px 22px; }
+    .mode-onepage .resume-body-text { font-size: 11.5px; line-height: 1.42; }
+    .mode-onepage .resume-section-heading { font-size: 12px; margin-bottom: 6px; }
+
+    /* Spacious Typography for Multi-Page Mode */
+    .mode-multipage .resume-header { padding: 26px 34px 20px; }
+    .mode-multipage .resume-left { padding: 22px 22px 26px 32px; }
+    .mode-multipage .resume-right-block { padding: 18px 32px 18px 26px; }
+    .mode-multipage .resume-body-text { font-size: 12.5px; line-height: 1.55; }
+    .mode-multipage .resume-section-heading { font-size: 13px; margin-bottom: 8px; }
+
+    /* Print / PDF Rules */
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+
+    @media print {
+      html,
+      body {
+        width: 210mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+        display: block !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      main,
+      #previewPane,
+      #previewScrollArea,
+      #resumeScaleWrapper,
+      #resumePagesContainer {
+        display: block !important;
+        position: static !important;
+        width: 210mm !important;
+        height: auto !important;
+        min-height: 0 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+        transform: none !important;
+        gap: 0 !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      .resume-sheet {
+        width: 210mm !important;
+        height: 297mm !important;
+        min-height: 297mm !important;
+        max-height: 297mm !important;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        transform: none !important;
+        overflow: hidden !important;
+        break-after: page !important;
+        page-break-after: always !important;
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+      }
+
+      .resume-sheet:last-child {
+        break-after: auto !important;
+        page-break-after: auto !important;
+      }
+
+      .avoid-break {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+  <!-- ==================== FIRST-TIME ONBOARDING MODAL ==================== -->
+  <div id="onboardingModal" class="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4 hidden">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden border border-slate-200 animate-fade-in">
+      <!-- Modal Header -->
+      <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 px-6 py-6 text-white">
+        <div class="flex items-center gap-3 mb-2">
+          <div class="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center border border-white/20">
+            <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <span class="text-xs font-semibold uppercase tracking-widest text-amber-300">ResuCraft Studio</span>
+        </div>
+        <h2 class="font-display text-2xl font-bold">Choose Your Resume Format</h2>
+        <p class="text-slate-300 text-sm mt-1">We will dynamically tailor your input fields, section structure, and spacing based on your selection.</p>
+      </div>
+
+      <!-- Modal Options -->
+      <div class="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- Option 1: 1-Page Resume -->
+        <button onclick="selectResumeMode('onepage')" class="group text-left p-5 rounded-xl border-2 border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-all duration-200 flex flex-col justify-between focus:outline-none">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Most Popular</span>
+              <div class="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              </div>
+            </div>
+            <h3 class="font-display text-lg font-bold text-slate-900">1-Page Resume</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+              Crisp, recruiter-ready single A4 sheet. Ideal for freshers, graduates, and focused applications.
+            </p>
+            <ul class="mt-3 space-y-1.5 text-xs text-slate-700">
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> Left: Skills, Hobbies & Languages</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> Right: Objective, Experience & Education</li>
+              <li class="flex items-center gap-1.5"><span class="text-emerald-600 font-bold">✓</span> Live 1-Page Fit Monitor</li>
+            </ul>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-900 group-hover:translate-x-1 transition-transform">
+            Start 1-Page Builder &rarr;
+          </div>
+        </button>
+
+        <!-- Option 2: Multi-Page Resume -->
+        <button onclick="selectResumeMode('multipage')" class="group text-left p-5 rounded-xl border-2 border-slate-200 hover:border-slate-900 hover:bg-slate-50 transition-all duration-200 flex flex-col justify-between focus:outline-none">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800">Comprehensive</span>
+              <div class="w-8 h-8 rounded-lg bg-slate-100 group-hover:bg-slate-900 group-hover:text-white flex items-center justify-center transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+              </div>
+            </div>
+            <h3 class="font-display text-lg font-bold text-slate-900">Multi-Page Resume</h3>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">
+              Expanded executive & technical CV with generous spacing and additional detailed sections.
+            </p>
+            <ul class="mt-3 space-y-1.5 text-xs text-slate-700">
+              <li class="flex items-center gap-1.5"><span class="text-indigo-600 font-bold">✓</span> All Core Left & Right Sections</li>
+              <li class="flex items-center gap-1.5"><span class="text-indigo-600 font-bold">✓</span> Unlocks Projects, Certifications & Awards</li>
+              <li class="flex items-center gap-1.5"><span class="text-indigo-600 font-bold">✓</span> Custom Sections (Choose Left or Right Side)</li>
+            </ul>
+          </div>
+          <div class="mt-4 pt-3 border-t border-slate-100 text-xs font-semibold text-slate-900 group-hover:translate-x-1 transition-transform">
+            Start Multi-Page Builder &rarr;
+          </div>
+        </button>
+      </div>
+
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-100 text-center text-xs text-slate-500">
+        You can switch between 1-Page and Multi-Page anytime from the top toolbar without losing your data.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOP NAVIGATION BAR ==================== -->
+  <header class="no-print bg-white border-b border-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 z-30 shadow-sm shrink-0">
+    <!-- Brand -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-display font-extrabold text-sm shadow">
+        RC
+      </div>
+      <div>
+        <h1 class="font-display font-bold text-slate-900 text-sm sm:text-base leading-tight">ResuCraft Pro</h1>
+        <p class="text-[11px] text-slate-500 hidden sm:block">Two-Column Executive Resume Studio</p>
+      </div>
+    </div>
+
+    <!-- Center Controls: Mode Switcher + Accent Theme -->
+    <div class="flex items-center gap-3 flex-wrap">
+      <!-- 1-Page / Multi-Page Toggle -->
+      <div class="inline-flex items-center bg-slate-100 p-1 rounded-lg border border-slate-200">
+        <button id="btnModeOnePage" onclick="selectResumeMode('onepage')" class="px-3 py-1 text-xs font-semibold rounded-md transition-all">
+          1-Page
+        </button>
+        <button id="btnModeMultiPage" onclick="selectResumeMode('multipage')" class="px-3 py-1 text-xs font-semibold rounded-md transition-all">
+          Multi-Page
+        </button>
+      </div>
+
+      <!-- Accent Color Picker -->
+      <div class="hidden md:flex items-center gap-1.5 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200" title="Choose Accent Line Color">
+        <span class="text-[11px] font-medium text-slate-500 mr-1">Theme:</span>
+        <button onclick="setAccent('#7f1d1d', '#fef2f2')" class="w-4 h-4 rounded-full bg-[#7f1d1d] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition-transform" data-accent="#7f1d1d" title="Crimson (Sketch Default)"></button>
+        <button onclick="setAccent('#1e3a8a', '#eff6ff')" class="w-4 h-4 rounded-full bg-[#1e3a8a] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition-transform" data-accent="#1e3a8a" title="Royal Navy"></button>
+        <button onclick="setAccent('#0f172a', '#f1f5f9')" class="w-4 h-4 rounded-full bg-[#0f172a] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition-transform" data-accent="#0f172a" title="Executive Slate"></button>
+        <button onclick="setAccent('#065f46', '#ecfdf5')" class="w-4 h-4 rounded-full bg-[#065f46] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition-transform" data-accent="#065f46" title="Emerald"></button>
+        <button onclick="setAccent('#4c1d95', '#f5f3ff')" class="w-4 h-4 rounded-full bg-[#4c1d95] ring-2 ring-offset-1 ring-transparent hover:scale-110 transition-transform" data-accent="#4c1d95" title="Deep Violet"></button>
+      </div>
+    </div>
+
+    <!-- Right Actions -->
+    <div class="flex items-center gap-2">
+      <button onclick="openOnboarding()" class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition-colors" title="Re-open Setup Wizard">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+        Setup
+      </button>
+
+      <button onclick="downloadProductionZip()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-lg transition-colors shadow-sm">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>Download ZIP</span>
+      </button>
+
+      <button onclick="window.print()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors shadow-sm">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        <span>Export PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== MOBILE VIEW SWITCHER ==================== -->
+  <div class="no-print lg:hidden bg-white border-b border-slate-200 px-4 py-2 flex gap-2 shrink-0">
+    <button id="mobileTabEdit" onclick="setMobileView('edit')" class="flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white">
+      1. Edit Details
+    </button>
+    <button id="mobileTabPreview" onclick="setMobileView('preview')" class="flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700">
+      2. Live Resume Preview
+    </button>
+  </div>
+
+  <!-- ==================== MAIN WORKSPACE (SPLIT SCREEN) ==================== -->
+  <main class="flex-1 flex overflow-hidden relative">
+
+    <!-- LEFT PANE: FORM EDITOR -->
+    <section id="editorPane" class="no-print w-full lg:w-[44%] xl:w-[42%] bg-slate-50 border-r border-slate-200 overflow-y-auto p-4 sm:p-5 space-y-4">
+
+      <!-- Mode Context Banner -->
+      <div id="modeBanner" class="rounded-xl p-3.5 border flex items-center justify-between gap-3 bg-white shadow-sm">
+        <div class="flex items-center gap-2.5">
+          <div id="modeBadgeDot" class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
+          <div>
+            <p id="modeBannerTitle" class="text-xs font-bold text-slate-900">1-Page Focused Mode Active</p>
+            <p id="modeBannerDesc" class="text-[11px] text-slate-500">Optimized fields to fit cleanly on a single A4 page.</p>
+          </div>
+        </div>
+        <button onclick="resetToSample()" class="text-[11px] font-semibold text-slate-600 hover:text-slate-900 underline shrink-0">
+          Reset Sample
+        </button>
+      </div>
+
+      <!-- 1. TOP HEADER DETAILS -->
+      <details open class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-xs">1</span>
+            Header & Contact Info (Top Bar)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Full Name</label>
+            <input type="text" id="inName" oninput="updateField('name', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 focus:border-slate-900 outline-none" placeholder="e.g., Alex Morgan" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Professional Title / Role</label>
+            <input type="text" id="inTitle" oninput="updateField('title', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="e.g., Full Stack Web Developer" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Phone</label>
+            <input type="text" id="inPhone" oninput="updateField('phone', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Email</label>
+            <input type="email" id="inEmail" oninput="updateField('email', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Location</label>
+            <input type="text" id="inLocation" oninput="updateField('location', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">LinkedIn / Portfolio</label>
+            <input type="text" id="inWebsite" oninput="updateField('website', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" />
+          </div>
+        </div>
+      </details>
+
+      <!-- 2. LEFT COLUMN: SKILLS, HOBBIES & IMPORTANT DETAILS -->
+      <details open class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-amber-100 text-amber-800 flex items-center justify-center text-xs">2</span>
+            Left Sidebar (Skills, Hobbies & Extras)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100 space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Core Skills <span class="font-normal text-slate-400">(comma separated)</span></label>
+            <textarea id="inSkills" rows="2" oninput="updateField('skills', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="HTML5, CSS3, JavaScript, React, Node.js, SQL"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Hobbies & Interests <span class="font-normal text-slate-400">(comma separated)</span></label>
+            <input type="text" id="inHobbies" oninput="updateField('hobbies', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="UI Design, Chess, Reading Tech Blogs, Cricket" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Languages Known <span class="font-normal text-slate-400">(comma separated)</span></label>
+            <input type="text" id="inLanguages" oninput="updateField('languages', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="English (Native), Spanish (Fluent)" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Key Strengths / Personal Details <span class="font-normal text-slate-400">(one per line)</span></label>
+            <textarea id="inStrengths" rows="2" oninput="updateField('strengths', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="Quick Learner&#10;Problem Solving&#10;Team Leadership"></textarea>
+          </div>
+          <!-- Multi-page extra left field -->
+          <div class="multipage-only hidden pt-2 border-t border-dashed border-slate-200">
+            <label class="block text-[11px] font-semibold text-indigo-700 mb-1">Certifications (Multi-Page) <span class="font-normal text-slate-400">(one per line)</span></label>
+            <textarea id="inCerts" rows="3" oninput="updateField('certifications', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-indigo-200 bg-indigo-50/30 focus:ring-2 focus:ring-indigo-600 outline-none" placeholder="AWS Certified Cloud Practitioner (2025)&#10;Meta Front-End Developer Certificate"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <!-- 3. RIGHT COLUMN: CAREER OBJECTIVE -->
+      <details open class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-xs">3</span>
+            Career Objective (Right — Section 1)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100">
+          <textarea id="inObjective" rows="3" oninput="updateField('objective', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-slate-900 outline-none" placeholder="Write a compelling career objective..."></textarea>
+        </div>
+      </details>
+
+      <!-- 4. RIGHT COLUMN: WORK EXPERIENCE -->
+      <details open class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-xs">4</span>
+            Work Experience (Right — Section 2)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100 space-y-3">
+          <div id="experienceList" class="space-y-3"></div>
+          <button onclick="addExperience()" class="w-full py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-dashed border-slate-300 transition-colors">
+            + Add Work Experience
+          </button>
+        </div>
+      </details>
+
+      <!-- 5. RIGHT COLUMN: EDUCATION DETAILS -->
+      <details open class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-xs">5</span>
+            Education Details (Right — Section 3)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100 space-y-3">
+          <div id="educationList" class="space-y-3"></div>
+          <button onclick="addEducation()" class="w-full py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-dashed border-slate-300 transition-colors">
+            + Add Education
+          </button>
+        </div>
+      </details>
+
+      <!-- 6. RIGHT COLUMN: PROJECTS -->
+      <details class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-slate-800 hover:bg-slate-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center text-xs">6</span>
+            Projects (Right — Section 4)
+          </span>
+          <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-2 border-t border-slate-100 space-y-3">
+          <div id="projectList" class="space-y-3"></div>
+          <button onclick="addProject()" class="w-full py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-dashed border-slate-300 transition-colors">
+            + Add Project
+          </button>
+        </div>
+      </details>
+
+      <!-- 7. MULTI-PAGE EXCLUSIVE SECTIONS -->
+      <details class="multipage-only hidden bg-white rounded-xl border-2 border-indigo-100 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-indigo-900 bg-indigo-50/50 hover:bg-indigo-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-indigo-600 text-white flex items-center justify-center text-xs">7</span>
+            Achievements, References & Declaration (Multi-Page)
+          </span>
+          <svg class="w-4 h-4 text-indigo-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-3 border-t border-indigo-100 space-y-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Awards & Achievements <span class="font-normal text-slate-400">(one per line)</span></label>
+            <textarea id="inAwards" rows="3" oninput="updateField('awards', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-600 outline-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">References</label>
+            <textarea id="inReferences" rows="2" oninput="updateField('references', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-600 outline-none"></textarea>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Formal Declaration</label>
+            <textarea id="inDeclaration" rows="2" oninput="updateField('declaration', this.value)" class="w-full px-3 py-2 text-xs rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-600 outline-none"></textarea>
+          </div>
+        </div>
+      </details>
+
+      <!-- 8. MULTI-PAGE EXCLUSIVE: CUSTOM SECTIONS (LEFT OR RIGHT CHOICE) -->
+      <details open class="multipage-only hidden bg-white rounded-xl border-2 border-indigo-200 shadow-sm overflow-hidden group">
+        <summary class="px-4 py-3 cursor-pointer flex items-center justify-between font-display font-bold text-sm text-indigo-900 bg-indigo-50/70 hover:bg-indigo-50 select-none">
+          <span class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-indigo-600 text-white flex items-center justify-center text-xs">8</span>
+            Custom Sections — Left or Right (Multi-Page)
+          </span>
+          <svg class="w-4 h-4 text-indigo-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/></svg>
+        </summary>
+        <div class="p-4 pt-3 border-t border-indigo-100 space-y-3">
+          <p class="text-[11px] text-slate-500">Add your own custom title and description, and choose whether it appears on the <strong>Left Sidebar</strong> or <strong>Right Main Column</strong>.</p>
+          <div id="customSectionList" class="space-y-3"></div>
+          <button onclick="addCustomSection()" class="w-full py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg border border-dashed border-indigo-300 transition-colors">
+            + Add Custom Section
+          </button>
+        </div>
+      </details>
+
+      <div class="h-10"></div>
+    </section>
+
+    <!-- RIGHT PANE: LIVE RESUME PREVIEW -->
+    <section id="previewPane" class="hidden lg:flex flex-1 flex-col bg-slate-200/80 overflow-hidden">
+      <!-- Preview Sub-Toolbar -->
+      <div class="no-print px-5 py-2.5 bg-slate-200/90 border-b border-slate-300/80 flex items-center justify-between text-xs text-slate-600 shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="font-semibold text-slate-800">Live A4 Preview</span>
+          <span id="pageFitBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
+            Fits 1 Page
+          </span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[11px] mr-1">Zoom:</span>
+          <button onclick="setZoom(0.65)" class="px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-50 font-medium">65%</button>
+          <button onclick="setZoom(0.8)" class="px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-50 font-medium">80%</button>
+          <button onclick="setZoom(0.95)" class="px-2 py-0.5 rounded bg-white border border-slate-300 hover:bg-slate-50 font-medium">95%</button>
+        </div>
+      </div>
+
+      <!-- Scrollable Paper Canvas -->
+      <div id="previewScrollArea" class="flex-1 overflow-auto p-6 flex justify-center items-start">
+        <div id="resumeScaleWrapper" style="transform: scale(0.8); transform-origin: top center;">
+          <!-- ACTUAL RESUME PAGES CONTAINER (1 Sheet in 1-Page Mode, Multiple A4 Sheets in Multi-Page Mode) -->
+          <div id="resumePagesContainer" class="resume-pages-stack">
+            <!-- Rendered dynamically via JS Pagination Engine -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-xs font-medium">
+      <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      <span id="toastMessage">Saved successfully!</span>
+    </div>
+  </div>
+
+  <!-- ==================== APPLICATION LOGIC ==================== -->
+  <script>
+    /**
+     * Default Fictional Sample Data (Safe for Demos & YouTube)
+     */
+    const DEFAULT_DATA = {
+      name: "ALEX MORGAN",
+      title: "Full Stack Web Developer & UI Engineer",
+      phone: "+1 (555) 234-8910",
+      email: "alex.morgan@example.com",
+      location: "Austin, TX, USA",
+      website: "linkedin.com/in/alexmorgan-dev",
+      skills: "HTML5 & CSS3, JavaScript (ES6+), React.js, Tailwind CSS, Node.js, SQL & MongoDB, Git & GitHub, Responsive UI Design",
+      hobbies: "UI Prototyping, Chess, Tech Blogging, Open Source, Photography",
+      languages: "English (Native), Spanish (Conversational)",
+      strengths: "Analytical Problem Solving\nClean & Maintainable Code\nFast Learner & Team Collaborator",
+      certifications: "Meta Front-End Developer Professional Certificate (2025)\nAWS Cloud Practitioner Essentials (2024)\nJavaScript Algorithms & Data Structures — freeCodeCamp",
+      objective: "Detail-oriented and motivated Web Developer seeking a challenging role where I can leverage my expertise in modern front-end and full-stack technologies to build intuitive, high-performance digital products while continuously growing with the organization.",
+      experience: [
+        {
+          role: "Junior Web Developer",
+          company: "NovaTech Digital Solutions",
+          location: "Austin, TX",
+          duration: "Jan 2024 – Present",
+          bullets: "Developed responsive web applications using HTML5, Tailwind CSS, and JavaScript, improving mobile usability scores by 35%.\nCollaborated with designers and backend engineers to deliver 6+ client portals ahead of schedule.\nOptimized asset loading and DOM rendering, reducing page load times by 28%."
+        },
+        {
+          role: "Web Development Intern",
+          company: "CloudPulse Labs",
+          location: "Seattle, WA",
+          duration: "Jun 2023 – Dec 2023",
+          bullets: "Assisted in building reusable UI components and interactive dashboards for internal analytics tools.\nFixed cross-browser CSS and JavaScript compatibility issues across Chrome, Firefox, and Edge."
+        }
+      ],
+      education: [
+        {
+          degree: "B.S. in Computer Science",
+          institution: "State University of Technology",
+          year: "2019 – 2023",
+          grade: "3.8 / 4.0 GPA"
+        },
+        {
+          degree: "High School Diploma",
+          institution: "Westview Senior High School",
+          year: "2015 – 2019",
+          grade: "Honors Graduate"
+        }
+      ],
+      projects: [
+        {
+          name: "Smart Resume Studio Web App",
+          tech: "HTML5, Tailwind CSS, Vanilla JS, JSZip",
+          description: "Engineered a live two-column resume builder with dynamic 1-page/multi-page layouts, instant PDF export, and ZIP packaging."
+        },
+        {
+          name: "PulseFlow Analytics Dashboard",
+          tech: "React.js, Node.js, REST API",
+          description: "Created a responsive tracking portal enabling teams to log, monitor, and export project milestones with real-time status updates."
+        }
+      ],
+      awards: "1st Prize — University Web Hackathon (2023)\nStar Intern of the Quarter — CloudPulse Labs (2023)\nTop 5% Performer in National Coding Assessment",
+      references: "Available upon request — Senior Engineering Manager, NovaTech Digital Solutions.",
+      declaration: "I hereby declare that all the information furnished above is true and accurate to the best of my knowledge and belief.",
+      customSections: [
+        {
+          title: "Volunteer Work",
+          placement: "left",
+          description: "Code Mentor — Youth Tech Initiative (2023–Present)\nGuided 20+ students in HTML, CSS, and portfolio design."
+        },
+        {
+          title: "Publications & Talks",
+          placement: "right",
+          description: "Author, 'Modern CSS Architecture for Scalable Web Apps' — DevCommunity Blog (2025)\nLightning Talk Speaker at Austin Front-End Meetup on accessible UI design."
+        }
+      ]
+    };
+
+    // Application State
+    let appState = {
+      mode: null, // 'onepage' | 'multipage'
+      accent: '#7f1d1d',
+      accentSoft: '#fef2f2',
+      zoom: 0.8,
+      data: JSON.parse(JSON.stringify(DEFAULT_DATA))
+    };
+
+    const STORAGE_KEY = 'resucraft_pro_state_v2';
+
+    /**
+     * Initialize App on Window Load
+     */
+    window.onload = function () {
+      loadFromStorage();
+      setAccent(appState.accent, appState.accentSoft, false);
+      populateForm();
+
+      // Check if first-time user (no mode chosen yet)
+      if (!appState.mode) {
+        appState.mode = 'onepage';
+        applyModeUI('onepage', false);
+        openOnboarding();
+      } else {
+        applyModeUI(appState.mode, false);
+      }
+
+      // Responsive default zoom
+      if (window.innerWidth < 1280) {
+        setZoom(0.68);
+      } else {
+        setZoom(0.8);
+      }
+
+      renderResume();
+    };
+
+    /**
+     * Persistence Helpers
+     */
+    function saveToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.warn('LocalStorage unavailable:', e);
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.data) {
+            appState = { ...appState, ...parsed };
+          }
+        }
+      } catch (e) {
+        console.warn('Could not load saved state:', e);
+      }
+    }
+
+    /**
+     * Onboarding & Mode Selection (1-Page vs Multi-Page)
+     */
+    function openOnboarding() {
+      document.getElementById('onboardingModal').classList.remove('hidden');
+    }
+
+    function selectResumeMode(mode) {
+      appState.mode = mode;
+      document.getElementById('onboardingModal').classList.add('hidden');
+      applyModeUI(mode, true);
+      saveToStorage();
+      renderResume();
+    }
+
+    function applyModeUI(mode, showNotification) {
+      const btnOne = document.getElementById('btnModeOnePage');
+      const btnMulti = document.getElementById('btnModeMultiPage');
+      const multiOnlyEls = document.querySelectorAll('.multipage-only');
+      const bannerTitle = document.getElementById('modeBannerTitle');
+      const bannerDesc = document.getElementById('modeBannerDesc');
+      const badgeDot = document.getElementById('modeBadgeDot');
+
+      if (mode === 'onepage') {
+        btnOne.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-slate-900 text-white shadow-sm transition-all';
+        btnMulti.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+        multiOnlyEls.forEach(el => el.classList.add('hidden'));
+        bannerTitle.textContent = '1-Page Focused Mode Active';
+        bannerDesc.textContent = 'Curated fields & compact spacing to fit cleanly on 1 A4 sheet.';
+        badgeDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500';
+        if (showNotification) showToast('Switched to 1-Page Focused Mode');
+      } else {
+        btnMulti.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow-sm transition-all';
+        btnOne.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition-all';
+        multiOnlyEls.forEach(el => el.classList.remove('hidden'));
+        bannerTitle.textContent = 'Multi-Page Comprehensive Mode Active';
+        bannerDesc.textContent = 'Auto-paginates across A4 sheets with repeating headers on Page 2+.';
+        badgeDot.className = 'w-2.5 h-2.5 rounded-full bg-indigo-600';
+        if (showNotification) showToast('Switched to Multi-Page Mode — Extra fields & pagination unlocked!');
+      }
+    }
+
+    /**
+     * Accent Theme Color Switcher
+     */
+    function setAccent(hex, softHex, save = true) {
+      appState.accent = hex;
+      appState.accentSoft = softHex;
+      document.documentElement.style.setProperty('--accent', hex);
+      document.documentElement.style.setProperty('--accent-soft', softHex);
+
+      document.querySelectorAll('[data-accent]').forEach(btn => {
+        if (btn.getAttribute('data-accent') === hex) {
+          btn.classList.add('ring-slate-900');
+          btn.classList.remove('ring-transparent');
+        } else {
+          btn.classList.remove('ring-slate-900');
+          btn.classList.add('ring-transparent');
+        }
+      });
+
+      if (save) {
+        saveToStorage();
+        showToast('Accent color updated');
+      }
+    }
+
+    /**
+     * Preview Zoom Control
+     */
+    function setZoom(level) {
+      appState.zoom = level;
+      const wrapper = document.getElementById('resumeScaleWrapper');
+      if (wrapper) {
+        wrapper.style.transform = `scale(${level})`;
+      }
+    }
+
+    /**
+     * Mobile Tab Switcher (Edit vs Live Preview)
+     */
+    function setMobileView(view) {
+      const editor = document.getElementById('editorPane');
+      const preview = document.getElementById('previewPane');
+      const tabEdit = document.getElementById('mobileTabEdit');
+      const tabPreview = document.getElementById('mobileTabPreview');
+
+      if (view === 'edit') {
+        editor.classList.remove('hidden');
+        preview.classList.add('hidden');
+        preview.classList.remove('flex');
+        tabEdit.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white';
+        tabPreview.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700';
+      } else {
+        editor.classList.add('hidden');
+        preview.classList.remove('hidden');
+        preview.classList.add('flex');
+        tabPreview.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white';
+        tabEdit.className = 'flex-1 py-2 text-xs font-semibold rounded-lg bg-slate-100 text-slate-700';
+        setZoom(Math.min(0.45, (window.innerWidth - 32) / 794));
+        renderResume();
+      }
+    }
+
+    /**
+     * Populate All Form Fields From State
+     */
+    function populateForm() {
+      const d = appState.data;
+      document.getElementById('inName').value = d.name || '';
+      document.getElementById('inTitle').value = d.title || '';
+      document.getElementById('inPhone').value = d.phone || '';
+      document.getElementById('inEmail').value = d.email || '';
+      document.getElementById('inLocation').value = d.location || '';
+      document.getElementById('inWebsite').value = d.website || '';
+      document.getElementById('inSkills').value = d.skills || '';
+      document.getElementById('inHobbies').value = d.hobbies || '';
+      document.getElementById('inLanguages').value = d.languages || '';
+      document.getElementById('inStrengths').value = d.strengths || '';
+      document.getElementById('inCerts').value = d.certifications || '';
+      document.getElementById('inObjective').value = d.objective || '';
+      document.getElementById('inAwards').value = d.awards || '';
+      document.getElementById('inReferences').value = d.references || '';
+      document.getElementById('inDeclaration').value = d.declaration || '';
+
+      renderExperienceInputs();
+      renderEducationInputs();
+      renderProjectInputs();
+      renderCustomSectionInputs();
+    }
+
+    /**
+     * Update Top-Level Data Field
+     */
+    function updateField(key, value) {
+      appState.data[key] = value;
+      saveToStorage();
+      renderResume();
+    }
+
+    /**
+     * Work Experience Dynamic Form Builders
+     */
+    function renderExperienceInputs() {
+      const list = document.getElementById('experienceList');
+      if (!list) return;
+      list.innerHTML = (appState.data.experience || []).map((exp, idx) => `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2 relative">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Experience #${idx + 1}</span>
+            <button onclick="removeExp(${idx})" class="text-[11px] font-semibold text-red-600 hover:text-red-800">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeAttr(exp.role)}" oninput="updateExp(${idx}, 'role', this.value)" placeholder="Job Title" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(exp.duration)}" oninput="updateExp(${idx}, 'duration', this.value)" placeholder="Jan 2024 – Present" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(exp.company)}" oninput="updateExp(${idx}, 'company', this.value)" placeholder="Company Name" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(exp.location)}" oninput="updateExp(${idx}, 'location', this.value)" placeholder="City, State" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+          </div>
+          <textarea rows="3" oninput="updateExp(${idx}, 'bullets', this.value)" placeholder="Key achievements (one per line)" class="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900">${escapeHtml(exp.bullets)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    function addExperience() {
+      appState.data.experience.push({
+        role: 'Software Engineer',
+        company: 'Company Name',
+        location: 'City, State',
+        duration: '2024 – Present',
+        bullets: 'Delivered key features and improved system performance.'
+      });
+      renderExperienceInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    function updateExp(idx, field, val) {
+      appState.data.experience[idx][field] = val;
+      saveToStorage();
+      renderResume();
+    }
+
+    function removeExp(idx) {
+      appState.data.experience.splice(idx, 1);
+      renderExperienceInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    /**
+     * Education Dynamic Form Builders
+     */
+    function renderEducationInputs() {
+      const list = document.getElementById('educationList');
+      if (!list) return;
+      list.innerHTML = (appState.data.education || []).map((edu, idx) => `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Education #${idx + 1}</span>
+            <button onclick="removeEdu(${idx})" class="text-[11px] font-semibold text-red-600 hover:text-red-800">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeAttr(edu.degree)}" oninput="updateEdu(${idx}, 'degree', this.value)" placeholder="Degree / Course" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(edu.year)}" oninput="updateEdu(${idx}, 'year', this.value)" placeholder="2019 – 2023" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(edu.institution)}" oninput="updateEdu(${idx}, 'institution', this.value)" placeholder="University / School" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(edu.grade)}" oninput="updateEdu(${idx}, 'grade', this.value)" placeholder="GPA / Percentage" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function addEducation() {
+      appState.data.education.push({
+        degree: 'Degree Name',
+        institution: 'Institution Name',
+        year: '2020 – 2024',
+        grade: '3.7 GPA'
+      });
+      renderEducationInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    function updateEdu(idx, field, val) {
+      appState.data.education[idx][field] = val;
+      saveToStorage();
+      renderResume();
+    }
+
+    function removeEdu(idx) {
+      appState.data.education.splice(idx, 1);
+      renderEducationInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    /**
+     * Projects Dynamic Form Builders
+     */
+    function renderProjectInputs() {
+      const list = document.getElementById('projectList');
+      if (!list) return;
+      list.innerHTML = (appState.data.projects || []).map((proj, idx) => `
+        <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-slate-500 uppercase">Project #${idx + 1}</span>
+            <button onclick="removeProj(${idx})" class="text-[11px] font-semibold text-red-600 hover:text-red-800">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeAttr(proj.name)}" oninput="updateProj(${idx}, 'name', this.value)" placeholder="Project Name" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+            <input type="text" value="${escapeAttr(proj.tech)}" oninput="updateProj(${idx}, 'tech', this.value)" placeholder="Tech Stack" class="px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900" />
+          </div>
+          <textarea rows="2" oninput="updateProj(${idx}, 'description', this.value)" placeholder="Brief description of what you built" class="w-full px-2.5 py-1.5 text-xs rounded-md border border-slate-300 bg-white outline-none focus:ring-1 focus:ring-slate-900">${escapeHtml(proj.description)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    function addProject() {
+      appState.data.projects.push({
+        name: 'New Project',
+        tech: 'HTML, CSS, JavaScript',
+        description: 'Built a responsive web solution solving a real-world workflow problem.'
+      });
+      renderProjectInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    function updateProj(idx, field, val) {
+      appState.data.projects[idx][field] = val;
+      saveToStorage();
+      renderResume();
+    }
+
+    function removeProj(idx) {
+      appState.data.projects.splice(idx, 1);
+      renderProjectInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    /**
+     * Multi-Page Custom Sections (Left or Right Column Choice)
+     */
+    function renderCustomSectionInputs() {
+      const list = document.getElementById('customSectionList');
+      if (!list) return;
+      if (!Array.isArray(appState.data.customSections)) {
+        appState.data.customSections = [];
+      }
+      list.innerHTML = appState.data.customSections.map((sec, idx) => `
+        <div class="p-3 rounded-lg bg-indigo-50/40 border border-indigo-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-indigo-700 uppercase">Custom Section #${idx + 1}</span>
+            <button onclick="removeCustomSec(${idx})" class="text-[11px] font-semibold text-red-600 hover:text-red-800">Remove</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeAttr(sec.title)}" oninput="updateCustomSec(${idx}, 'title', this.value)" placeholder="Section Title (e.g., Volunteer Work)" class="px-2.5 py-1.5 text-xs rounded-md border border-indigo-200 bg-white outline-none focus:ring-1 focus:ring-indigo-600" />
+            <select onchange="updateCustomSec(${idx}, 'placement', this.value)" class="px-2.5 py-1.5 text-xs rounded-md border border-indigo-200 bg-white outline-none focus:ring-1 focus:ring-indigo-600 font-medium text-slate-700">
+              <option value="left" ${sec.placement === 'left' ? 'selected' : ''}>Left Side (Sidebar)</option>
+              <option value="right" ${sec.placement !== 'left' ? 'selected' : ''}>Right Side (Main Column)</option>
+            </select>
+          </div>
+          <textarea rows="3" oninput="updateCustomSec(${idx}, 'description', this.value)" placeholder="Description (use new lines for bullet points)" class="w-full px-2.5 py-1.5 text-xs rounded-md border border-indigo-200 bg-white outline-none focus:ring-1 focus:ring-indigo-600">${escapeHtml(sec.description)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    function addCustomSection() {
+      if (!Array.isArray(appState.data.customSections)) {
+        appState.data.customSections = [];
+      }
+      appState.data.customSections.push({
+        title: 'Custom Section Title',
+        placement: 'right',
+        description: 'Add your custom details here. Use new lines to create bullet points.'
+      });
+      renderCustomSectionInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    function updateCustomSec(idx, field, val) {
+      appState.data.customSections[idx][field] = val;
+      saveToStorage();
+      renderResume();
+    }
+
+    function removeCustomSec(idx) {
+      appState.data.customSections.splice(idx, 1);
+      renderCustomSectionInputs();
+      saveToStorage();
+      renderResume();
+    }
+
+    /**
+     * Reset Form to Fictional Sample Data
+     */
+    function resetToSample() {
+      appState.data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+      populateForm();
+      saveToStorage();
+      renderResume();
+      showToast('Restored fictional sample data');
+    }
+
+    /**
+     * Toast Notification Helper
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toastMessage');
+      if (!toast || !toastMsg) return;
+      toastMsg.textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2600);
+    }
+
+    /**
+     * HTML Escaping Utilities
+     */
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/\n/g, ' ');
+    }
+
+    /**
+     * Build Full Hero Header (Page 1)
+     */
+    function buildHeroHeaderHtml(d) {
+      const contactItems = [
+        d.phone ? `<span>${escapeHtml(d.phone)}</span>` : '',
+        d.email ? `<span>${escapeHtml(d.email)}</span>` : '',
+        d.location ? `<span>${escapeHtml(d.location)}</span>` : '',
+        d.website ? `<span>${escapeHtml(d.website)}</span>` : ''
+      ].filter(Boolean).join('<span class="mx-2 opacity-40">|</span>');
+
+      return `
+        <div class="resume-header sketch-header-divider shrink-0">
+          <h1 class="font-display text-2xl sm:text-[26px] font-extrabold tracking-tight text-slate-900 uppercase leading-tight">
+            ${escapeHtml(d.name || 'YOUR FULL NAME')}
+          </h1>
+          <p class="text-sm font-semibold accent-text mt-0.5 tracking-wide">
+            ${escapeHtml(d.title || 'Professional Title')}
+          </p>
+          <div class="mt-2.5 text-[11.5px] text-slate-600 flex flex-wrap items-center">
+            ${contactItems}
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Build Repeating Continuation Header (Page 2, Page 3, ...)
+     * Displays Name, Mobile Number, Email & Page Indicator on every subsequent page
+     */
+    function buildContinuationHeaderHtml(d, pageNum) {
+      const contactParts = [
+        d.phone ? `<span class="inline-flex items-center gap-1"><strong class="text-slate-800">Mobile:</strong> ${escapeHtml(d.phone)}</span>` : '',
+        d.email ? `<span class="inline-flex items-center gap-1"><strong class="text-slate-800">Email:</strong> ${escapeHtml(d.email)}</span>` : ''
+      ].filter(Boolean).join('<span class="mx-2 text-slate-300">|</span>');
+
+      return `
+        <div class="continuation-header shrink-0">
+          <div class="min-w-0">
+            <div class="font-display text-sm font-extrabold uppercase tracking-wide text-slate-900 truncate">
+              ${escapeHtml(d.name || 'YOUR FULL NAME')}
+            </div>
+            <div class="text-[10.5px] font-semibold accent-text truncate">
+              ${escapeHtml(d.title || '')}
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[11px] text-slate-600 flex items-center justify-end flex-wrap">
+              ${contactParts}
+            </div>
+            <div class="page-counter-label text-[10px] font-semibold text-slate-400 mt-0.5 uppercase tracking-wider">
+              Page ${pageNum}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    /**
+     * Build Atomic Left & Right Content Blocks for Both 1-Page and Multi-Page Engines
+     */
+    function buildResumeBlocks(d, isMulti) {
+      const skillsArr = (d.skills || '').split(',').map(s => s.trim()).filter(Boolean);
+      const hobbiesArr = (d.hobbies || '').split(',').map(s => s.trim()).filter(Boolean);
+      const langsArr = (d.languages || '').split(',').map(s => s.trim()).filter(Boolean);
+      const strengthsArr = (d.strengths || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const certsArr = (d.certifications || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const awardsArr = (d.awards || '').split('\n').map(s => s.trim()).filter(Boolean);
+      const customSecs = isMulti && Array.isArray(d.customSections) ? d.customSections : [];
+      const leftCustomSecs = customSecs.filter(c => c.placement === 'left' && (c.title || c.description));
+      const rightCustomSecs = customSecs.filter(c => c.placement !== 'left' && (c.title || c.description));
+
+      // ---- LEFT COLUMN BLOCKS ----
+      const leftBlocks = [];
+
+      if (skillsArr.length) {
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">Skills</h2>
+            <div class="flex flex-wrap gap-1.5">
+              ${skillsArr.map(skill => `
+                <span class="px-2 py-0.5 rounded text-[10.5px] font-semibold bg-white border border-slate-200 text-slate-800 shadow-2xs">${escapeHtml(skill)}</span>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      if (hobbiesArr.length) {
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">Hobbies & Interests</h2>
+            <ul class="space-y-1 resume-body-text text-slate-700">
+              ${hobbiesArr.map(h => `<li class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full shrink-0" style="background: var(--accent);"></span>${escapeHtml(h)}</li>`).join('')}
+            </ul>
+          </div>
+        `);
+      }
+
+      if (langsArr.length) {
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">Languages</h2>
+            <ul class="space-y-1 resume-body-text text-slate-700">
+              ${langsArr.map(l => `<li>${escapeHtml(l)}</li>`).join('')}
+            </ul>
+          </div>
+        `);
+      }
+
+      if (strengthsArr.length) {
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">Key Strengths</h2>
+            <ul class="list-disc pl-3.5 space-y-1 resume-body-text text-slate-700">
+              ${strengthsArr.map(s => `<li>${escapeHtml(s)}</li>`).join('')}
+            </ul>
+          </div>
+        `);
+      }
+
+      if (isMulti && certsArr.length) {
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">Certifications</h2>
+            <ul class="list-disc pl-3.5 space-y-1.5 resume-body-text text-slate-700">
+              ${certsArr.map(c => `<li>${escapeHtml(c)}</li>`).join('')}
+            </ul>
+          </div>
+        `);
+      }
+
+      leftCustomSecs.forEach(sec => {
+        const lines = (sec.description || '').split('\n').map(l => l.trim()).filter(Boolean);
+        leftBlocks.push(`
+          <div class="avoid-break">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">${escapeHtml(sec.title || 'Custom Section')}</h2>
+            ${lines.length > 1 ? `
+              <ul class="list-disc pl-3.5 space-y-1 resume-body-text text-slate-700">
+                ${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}
+              </ul>
+            ` : `
+              <p class="resume-body-text text-slate-700 whitespace-pre-line">${escapeHtml(sec.description)}</p>
+            `}
+          </div>
+        `);
+      });
+
+      // ---- RIGHT COLUMN SECTIONS (Each section can split cleanly by items in Multi-Page Mode) ----
+      const rightSections = [];
+
+      // 1. Career Objective
+      if (d.objective && d.objective.trim()) {
+        rightSections.push({
+          title: 'Career Objective',
+          items: [`<p class="resume-body-text text-slate-700 text-justify">${escapeHtml(d.objective)}</p>`]
+        });
+      }
+
+      // 2. Work Experience
+      if (d.experience && d.experience.length > 0) {
+        const expItems = d.experience.map(exp => {
+          const bullets = (exp.bullets || '').split('\n').map(b => b.trim()).filter(Boolean);
+          return `
+            <div class="mb-3 last:mb-0 avoid-break">
+              <div class="flex items-baseline justify-between gap-2">
+                <h3 class="font-bold text-slate-900 text-[13px]">${escapeHtml(exp.role)}</h3>
+                <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escapeHtml(exp.duration)}</span>
+              </div>
+              <div class="text-[11.5px] font-medium text-slate-600 mb-1">
+                ${escapeHtml(exp.company)}${exp.location ? ` — ${escapeHtml(exp.location)}` : ''}
+              </div>
+              ${bullets.length ? `
+                <ul class="list-disc pl-4 space-y-0.5 resume-body-text text-slate-700">
+                  ${bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('')}
+                </ul>
+              ` : ''}
+            </div>
+          `;
+        });
+        rightSections.push({ title: 'Work Experience', items: expItems });
+      }
+
+      // 3. Education Details
+      if (d.education && d.education.length > 0) {
+        const eduItems = d.education.map(edu => `
+          <div class="mb-2.5 last:mb-0 avoid-break">
+            <div class="flex items-baseline justify-between gap-2">
+              <h3 class="font-bold text-slate-900 text-[12.5px]">${escapeHtml(edu.degree)}</h3>
+              <span class="text-[11px] font-semibold text-slate-500 shrink-0">${escapeHtml(edu.year)}</span>
+            </div>
+            <div class="flex items-baseline justify-between gap-2 resume-body-text text-slate-600">
+              <span>${escapeHtml(edu.institution)}</span>
+              ${edu.grade ? `<span class="font-semibold text-slate-800 shrink-0">${escapeHtml(edu.grade)}</span>` : ''}
+            </div>
+          </div>
+        `);
+        rightSections.push({ title: 'Education Details', items: eduItems });
+      }
+
+      // 4. Key Projects
+      if (d.projects && d.projects.length > 0) {
+        const projItems = d.projects.map(p => `
+          <div class="mb-2.5 last:mb-0 avoid-break">
+            <div class="flex items-baseline justify-between gap-2 flex-wrap">
+              <h3 class="font-bold text-slate-900 text-[12.5px]">${escapeHtml(p.name)}</h3>
+              ${p.tech ? `<span class="text-[10.5px] font-semibold accent-text">${escapeHtml(p.tech)}</span>` : ''}
+            </div>
+            <p class="resume-body-text text-slate-700 mt-0.5">${escapeHtml(p.description)}</p>
+          </div>
+        `);
+        rightSections.push({ title: 'Key Projects', items: projItems });
+      }
+
+      // 5. Multi-Page Exclusive Right Sections
+      if (isMulti) {
+        if (awardsArr.length > 0) {
+          rightSections.push({
+            title: 'Awards & Achievements',
+            items: [`
+              <ul class="list-disc pl-4 space-y-1 resume-body-text text-slate-700">
+                ${awardsArr.map(a => `<li>${escapeHtml(a)}</li>`).join('')}
+              </ul>
+            `]
+          });
+        }
+
+        rightCustomSecs.forEach(sec => {
+          const lines = (sec.description || '').split('\n').map(l => l.trim()).filter(Boolean);
+          rightSections.push({
+            title: sec.title || 'Custom Section',
+            items: [
+              lines.length > 1
+                ? `<ul class="list-disc pl-4 space-y-1 resume-body-text text-slate-700">${lines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>`
+                : `<p class="resume-body-text text-slate-700 whitespace-pre-line">${escapeHtml(sec.description)}</p>`
+            ]
+          });
+        });
+
+        if (d.references && d.references.trim()) {
+          rightSections.push({
+            title: 'References',
+            items: [`<p class="resume-body-text text-slate-700">${escapeHtml(d.references)}</p>`]
+          });
+        }
+
+        if (d.declaration && d.declaration.trim()) {
+          rightSections.push({
+            title: 'Declaration',
+            items: [`
+              <div class="avoid-break">
+                <p class="resume-body-text text-slate-700 italic">${escapeHtml(d.declaration)}</p>
+                <div class="mt-4 flex justify-between items-end resume-body-text text-slate-800 font-semibold">
+                  <span>Place: ${escapeHtml((d.location || '').split(',')[0] || 'City')}</span>
+                  <span>(${escapeHtml(d.name)})</span>
+                </div>
+              </div>
+            `]
+          });
+        }
+      }
+
+      return { leftBlocks, rightSections };
+    }
+
+    /**
+     * Render Live Resume (Dispatches to 1-Page Single Sheet OR Multi-Page A4 Pagination Engine)
+     */
+    function renderResume() {
+      const d = appState.data;
+      const isMulti = appState.mode === 'multipage';
+      const container = document.getElementById('resumePagesContainer');
+      if (!container) return;
+
+      const { leftBlocks, rightSections } = buildResumeBlocks(d, isMulti);
+
+      if (!isMulti) {
+        // ---- 1-PAGE FOCUSED MODE (Single A4 Sheet) ----
+        const rightHtml = rightSections.map((sec, idx) => `
+          <div class="resume-right-block ${idx < rightSections.length - 1 ? 'sketch-section-divider' : ''}">
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">${escapeHtml(sec.title)}</h2>
+            ${sec.items.join('')}
+          </div>
+        `).join('');
+
+        container.innerHTML = `
+          <article id="resumeSheet" class="resume-sheet mode-onepage">
+            ${buildHeroHeaderHtml(d)}
+            <div class="grid grid-cols-[31%_69%] flex-1 min-h-0">
+              <aside class="resume-left sketch-vertical-divider bg-slate-50/40 space-y-5">
+                ${leftBlocks.join('')}
+              </aside>
+              <div class="flex flex-col">
+                ${rightHtml}
+              </div>
+            </div>
+          </article>
+        `;
+
+        checkPageFit(1);
+        return;
+      }
+
+      // ---- MULTI-PAGE REAL A4 PAGINATION ENGINE ----
+      container.innerHTML = '';
+      const pages = [];
+
+      function createPage(pageNum) {
+        const sheet = document.createElement('article');
+        sheet.className = 'resume-sheet mode-multipage';
+        sheet.setAttribute('data-page', pageNum);
+        sheet.innerHTML = `
+          ${pageNum === 1 ? buildHeroHeaderHtml(d) : buildContinuationHeaderHtml(d, pageNum)}
+          <div class="page-body grid grid-cols-[31%_69%] flex-1 min-h-0">
+            <aside class="page-left resume-left sketch-vertical-divider bg-slate-50/40 space-y-5"></aside>
+            <div class="page-right flex flex-col"></div>
+          </div>
+        `;
+        container.appendChild(sheet);
+
+        const bodyEl = sheet.querySelector('.page-body');
+        const leftEl = sheet.querySelector('.page-left');
+        const rightEl = sheet.querySelector('.page-right');
+
+        // Calculate exact available pixel height inside this A4 sheet (DPI-independent)
+        const sheetHeight = sheet.clientHeight || 1122;
+        const headerHeight = sheet.firstElementChild.offsetHeight || 90;
+        const maxBodyHeight = Math.max(200, sheetHeight - headerHeight - 8);
+
+        const pageObj = { pageNum, sheet, bodyEl, leftEl, rightEl, maxBodyHeight };
+        pages.push(pageObj);
+        return pageObj;
+      }
+
+      function getOrCreatePage(idx) {
+        while (pages.length <= idx) {
+          createPage(pages.length + 1);
+        }
+        return pages[idx];
+      }
+
+      // 1. Flow Left Column Blocks across Pages
+      let leftPageIdx = 0;
+      leftBlocks.forEach(blockHtml => {
+        let page = getOrCreatePage(leftPageIdx);
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = blockHtml.trim();
+        const node = wrapper.firstElementChild;
+        page.leftEl.appendChild(node);
+
+        // If this block overflows the current page's A4 height (and page already has content), push to next page
+        if (page.leftEl.scrollHeight > page.maxBodyHeight && page.leftEl.children.length > 1) {
+          page.leftEl.removeChild(node);
+          leftPageIdx++;
+          page = getOrCreatePage(leftPageIdx);
+          page.leftEl.appendChild(node);
+        }
+      });
+
+      // 2. Flow Right Column Sections & Individual Entries across Pages
+      let rightPageIdx = 0;
+      rightSections.forEach(sec => {
+        let page = getOrCreatePage(rightPageIdx);
+
+        function createSectionBlock(targetPage, isContinuation) {
+          const secEl = document.createElement('div');
+          secEl.className = 'resume-right-block sketch-section-divider';
+          secEl.innerHTML = `
+            <h2 class="resume-section-heading font-display font-bold uppercase tracking-wider accent-text">
+              ${escapeHtml(sec.title)}${isContinuation ? ' <span class="text-[10px] font-medium opacity-70 normal-case">(Continued)</span>' : ''}
+            </h2>
+          `;
+          targetPage.rightEl.appendChild(secEl);
+          return secEl;
+        }
+
+        let currentSecEl = createSectionBlock(page, false);
+
+        sec.items.forEach((itemHtml, itemIdx) => {
+          const temp = document.createElement('div');
+          temp.innerHTML = itemHtml.trim();
+          const itemNode = temp.firstElementChild;
+          currentSecEl.appendChild(itemNode);
+
+          // Check if right column now exceeds the available A4 page body height
+          if (page.rightEl.scrollHeight > page.maxBodyHeight) {
+            const isOnlyItemInSection = currentSecEl.children.length <= 2; // heading + this item
+            const isOnlySectionOnPage = page.rightEl.children.length === 1;
+
+            if (isOnlyItemInSection && isOnlySectionOnPage) {
+              // Single oversized item on an otherwise empty page: keep it so we never infinite-loop
+              return;
+            }
+
+            // Remove the overflowing item from current page
+            currentSecEl.removeChild(itemNode);
+
+            // If the section heading was left orphaned with no items, remove the empty section block
+            const wasOrphaned = currentSecEl.children.length <= 1;
+            if (wasOrphaned) {
+              page.rightEl.removeChild(currentSecEl);
+            }
+
+            // Advance to next A4 page (which automatically gets the Repeating Continuation Header!)
+            rightPageIdx++;
+            page = getOrCreatePage(rightPageIdx);
+            currentSecEl = createSectionBlock(page, !wasOrphaned && itemIdx > 0);
+            currentSecEl.appendChild(itemNode);
+          }
+        });
+      });
+
+      // 3. Polish every generated page: remove bottom divider from last right block & stamp "Page X of Y"
+      const totalPages = pages.length;
+      pages.forEach(p => {
+        const rightChildren = p.rightEl.children;
+        if (rightChildren.length > 0) {
+          rightChildren[rightChildren.length - 1].classList.remove('sketch-section-divider');
+        }
+        const counter = p.sheet.querySelector('.page-counter-label');
+        if (counter) {
+          counter.textContent = `Page ${p.pageNum} of ${totalPages}`;
+        }
+      });
+
+      checkPageFit(totalPages);
+    }
+
+    /**
+     * Check Page Fit / Display Active Page Count
+     */
+    function checkPageFit(totalPages = 1) {
+      const badge = document.getElementById('pageFitBadge');
+      if (!badge) return;
+
+      if (appState.mode === 'multipage') {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-100 text-indigo-800';
+        badge.textContent = `Multi-Page — ${totalPages} A4 ${totalPages === 1 ? 'Page' : 'Pages'} Ready`;
+        return;
+      }
+
+      const sheet = document.getElementById('resumeSheet');
+      if (!sheet) return;
+
+      // Check scrollHeight vs clientHeight in 1-page mode
+      if (sheet.scrollHeight > sheet.clientHeight + 4) {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800';
+        badge.textContent = 'Content Overflow — Trim or Switch to Multi-Page';
+      } else {
+        badge.className = 'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800';
+        badge.textContent = 'Fits 1 Page Cleanly';
+      }
+    }
+
+    /**
+     * Generate & Download Production-Ready ZIP File using JSZip
+     */
+    async function downloadProductionZip() {
+      if (typeof JSZip === 'undefined') {
+        showToast('ZIP library still loading — please try again in a second.');
+        return;
+      }
+
+      try {
+        showToast('Packaging production-ready ZIP...');
+        const zip = new JSZip();
+
+        // 1. Full Web App (index.html)
+        const fullAppHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        zip.file('index.html', fullAppHtml);
+
+        // 2. Standalone Printable Multi-Page Resume HTML (my_resume.html)
+        const resumeMarkup = document.getElementById('resumePagesContainer').outerHTML;
+        const standaloneResume = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(appState.data.name || 'Resume')} — Resume</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <style>
+    :root { --accent: ${appState.accent}; --accent-soft: ${appState.accentSoft}; }
+    body { font-family: 'Inter', sans-serif; background: #e2e8f0; display: flex; justify-content: center; padding: 24px; margin: 0; }
+    .resume-pages-stack { display: flex; flex-direction: column; align-items: center; gap: 24px; }
+    .resume-sheet { width: 210mm; height: 297mm; background: #fff; box-shadow: 0 15px 35px rgba(0,0,0,0.12); display: flex; flex-direction: column; overflow: hidden; box-sizing: border-box; }
+    .continuation-header { padding: 14px 32px 11px; border-bottom: 2px solid var(--accent); background: #fff; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .sketch-header-divider { border-bottom: 2.5px solid var(--accent); }
+    .sketch-vertical-divider { border-right: 2px solid var(--accent); }
+    .sketch-section-divider { border-bottom: 1.5px solid var(--accent); }
+    .accent-text { color: var(--accent); }
+    .mode-onepage .resume-header { padding: 18px 28px 14px; }
+    .mode-onepage .resume-left { padding: 16px 18px 18px 26px; }
+    .mode-onepage .resume-right-block { padding: 13px 26px 13px 22px; }
+    .mode-onepage .resume-body-text { font-size: 11.5px; line-height: 1.42; }
+    .mode-onepage .resume-section-heading { font-size: 12px; margin-bottom: 6px; }
+    .mode-multipage .resume-header { padding: 26px 34px 20px; }
+    .mode-multipage .resume-left { padding: 22px 22px 26px 32px; }
+    .mode-multipage .resume-right-block { padding: 18px 32px 18px 26px; }
+    .mode-multipage .resume-body-text { font-size: 12.5px; line-height: 1.55; }
+    .mode-multipage .resume-section-heading { font-size: 13px; margin-bottom: 8px; }
+    @page { size: A4 portrait; margin: 0; }
+    @media print {
+      html, body { width: 210mm; height: auto; background: #fff; padding: 0; margin: 0; display: block; overflow: visible; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .resume-pages-stack { display: block; gap: 0; }
+      .resume-sheet { box-shadow: none; width: 210mm; height: 297mm; break-after: page; page-break-after: always; }
+      .resume-sheet:last-child { break-after: auto; page-break-after: auto; }
+    }
+  </style>
+</head>
+<body>
+  ${resumeMarkup}
+</body>
+</html>`;
+        zip.file('my_resume.html', standaloneResume);
+
+        // 3. JSON Data Backup (resume_data.json)
+        zip.file('resume_data.json', JSON.stringify(appState, null, 2));
+
+        // 4. Production README (README.md)
+        const readmeText = `# ResuCraft Pro — Production Package
+
+## Included Files
+- **index.html**: Complete standalone Resume Builder Studio web application (works offline or on any static host like Netlify, Vercel, or GitHub Pages).
+- **my_resume.html**: Clean, print-ready standalone HTML version of your current resume with full A4 multi-page pagination and repeating continuation headers.
+- **resume_data.json**: Structured JSON backup of your resume fields and theme settings.
+
+## Exporting as PDF
+Open either \`index.html\` (click **Export PDF**) or \`my_resume.html\` in Chrome/Edge, press **Ctrl+P / Cmd+P**, set Paper Size to **A4**, Margins to **None**, and enable **Background graphics**.
+`;
+        zip.file('README.md', readmeText);
+
+        // Generate and Trigger Download
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'ResuCraft_Pro_Production.zip';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showToast('ResuCraft_Pro_Production.zip downloaded!');
+      } catch (err) {
+        console.error('ZIP packaging failed:', err);
+        showToast('Failed to generate ZIP file.');
+      }
+    }
+  </script>
+</body>
+</html>
